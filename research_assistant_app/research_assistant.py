@@ -61,3 +61,32 @@ class AIResearchAssistant:
         self.vectorstore.add_documents(chunks)
         print(f"Added {len(chunks)} chunks from {len(documents)} documents")
         return len(chunks)
+
+    def add_text(self, text: str, source: str, metadata: dict = None) -> int:
+        """Add a single text string as a document."""
+        doc = Document(
+            page_content=text, metadata={"source": source, **(metadata or {})}
+        )
+        return self.add_documents([doc])
+
+    def add_texts(self, texts: List[str], source: str) -> int:
+        """Add multiple text strings from the same source."""
+        docs = [Document(page_content=t, metadata={"source": source}) for t in texts]
+        return self.add_documents(docs)
+
+    def get_document_count(self) -> int:
+        """Get total number of indexed chunks."""
+        return self.vectorstore._collection.count()
+
+    def list_sources(self) -> List[str]:
+        """List all unique sources in the database."""
+        results = self.vectorstore._collection.get()
+        sources: set[str] = set()
+        for metadata in results.get("metadatas", []):
+            if metadata is None:
+                continue
+
+            source = metadata.get("source")
+            if isinstance(source, str):
+                sources.add(source)
+        return sorted(list(sources))
