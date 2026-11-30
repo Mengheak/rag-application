@@ -58,10 +58,13 @@ if __name__ == "__main__":
         """,
         source="langchain_docs.md",
     )
-    print(f"\nIndexed: {assistant.get_document_count()} chunks")
+    print(f"\nTotal chunks indexed: {assistant.get_document_count()}")
+    print(f"Sources: {assistant.list_sources()}")
 
-    for source in assistant.list_sources():
-        print(f"\nSource: {source}")
+    retriever = assistant._build_retriever()
+    docs = retriever.invoke("What is RAG?")
+
+    print(assistant._format_docs_for_context(docs))
 
     # Cleanup
     shutil.rmtree("./research_db", ignore_errors=True)
