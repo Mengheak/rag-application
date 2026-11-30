@@ -28,7 +28,7 @@ class AIResearchAssistant:
         )
 
         # Vector-store - stores, searches embeddings
-        vectorstore = Chroma(
+        self.vectorstore = Chroma(
             persist_directory=persist_dir,
             embedding_function=self.embeddings,
             collection_name="research_docs"
