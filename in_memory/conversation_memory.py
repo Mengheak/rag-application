@@ -2,7 +2,8 @@ from typing import Dict
 
 from langchain.chat_models import init_chat_model
 from langchain_core.chat_history import InMemoryChatMessageHistory, BaseChatMessageHistory
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import HumanMessage, SystemMessage, AIMessage, trim_messages
+from langchain_core.messages.utils import count_tokens_approximately
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.runnables import RunnableWithMessageHistory, RunnableConfig
@@ -138,6 +139,52 @@ def demo_multi_sessions():
         {"input": "What's my favorite language?"}, config=user_b_config
     )
     print(f"AI: {resp}")
+
+def demo_message_trimming():
+    """Trim messages to fit context window."""
+    # Trimming is about 'selecting messages to send to the model on its next call'
+    print("=" * 60)
+    print("TRIMMING MESSAGES")
+    print("Keep conversation within token limits")
+    print("=" * 60)
+
+    # Simulate a long conversation
+    messages = [
+        SystemMessage(content="You are a helpful coding assistant."),
+        HumanMessage(content="What is Python?"),
+        AIMessage(
+            content="Python is a high-level programming language known for readability and versatility. It's used in web development, data science, AI, and automation."
+        ),
+        HumanMessage(content="How do I install it?"),
+        AIMessage(
+            content="You can install Python from python.org or use package managers like apt, brew, or chocolatey. I recommend Python 3.12+ for new projects."
+        ),
+        HumanMessage(content="What about pip?"),
+        AIMessage(
+            content="Pip is Python's package installer. It comes with Python 3.4+. Use 'pip install package_name' to install packages. Consider using virtual environments with venv or uv."
+        ),
+        HumanMessage(content="Can you summarize everything we discussed?"),
+    ]
+
+    print(f"\nOriginal: {len(messages)} messages")
+
+    # Trim to last N tokens
+    trimmed = trim_messages(
+        messages,
+        max_tokens=60,
+        strategy="last",
+        token_counter=count_tokens_approximately, # We can pass llm here, need to install transformers
+        # token_counter=llm,
+        include_system=True,
+    )
+
+    print(f"After trimming (max 60 tokens): {len(trimmed)} messages")
+    print("\n Trimmed messages:")
+    for msg in trimmed:
+        role = type(msg).__name__.replace("Message", "")
+        print(f"{role} : {msg.content[:60]}...")
+
 if __name__ == "__main__":
     # demo_basic_memory()
-    demo_multi_sessions()
+    # demo_multi_sessions()
+    demo_message_trimming()
