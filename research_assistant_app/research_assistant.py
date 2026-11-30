@@ -47,14 +47,14 @@ class AIResearchAssistant:
         # Tag with source name
         if source_name:
             for doc in documents:
-                doc.metadata["source"]= source_name
+                doc.metadata["source"] = source_name
 
         # Split into chunks
         chunks = self.splitter.split_documents(documents)
 
         # Timestamp each chunk
         for chunk in chunks:
-            chunk.metadata["indexed_at"]= datetime.now().isoformat()
+            chunk.metadata["indexed_at"] = datetime.now().isoformat()
 
         # Store them
 
@@ -90,3 +90,13 @@ class AIResearchAssistant:
             if isinstance(source, str):
                 sources.add(source)
         return sorted(list(sources))
+
+    def _build_retriever(self):
+        """Build a basic similarity retriever."""
+
+        return self.vectorstore.as_retriever(
+            search_type="similarity",
+            search_kwargs={"k": 4}, # Retrieve only 4 relevant documents
+            )
+
+
