@@ -1,70 +1,85 @@
+from langchain_core.documents import Document
+
 from research_assistant_app.research_assistant import AIResearchAssistant
 
 if __name__ == "__main__":
-    import shutil
 
-    shutil.rmtree("./research_db", ignore_errors=True)
     assistant = AIResearchAssistant()
 
-    assistant.add_text(
-        """
-        Attention Mechanisms in Neural Networks
+    policy_docs = [
+        Document(
+            page_content=(
+                "Mekong Digital — Remote Work Policy\n\n"
+                "Full-time employees may work remotely up to two days per week. "
+                "They must submit a request to their team lead at least one working "
+                "day before each remote workday. The team lead must approve it.\n\n"
+                "During their first 30 calendar days, employees must work on-site, "
+                "even if their team lead approves remote work."
+            ),
+            metadata={"source": "remote_work_policy.md", "category": "remote_work"},
+        ),
+        Document(
+            page_content=(
+                "Mekong Digital — Equipment Reimbursement Policy\n\n"
+                "Employees may claim up to $150 per calendar year for a keyboard, "
+                "mouse, or monitor. They must get written approval from their team "
+                "lead before buying the item.\n\n"
+                "Employees must submit the receipt to Finance within 14 calendar "
+                "days of purchase. Personal phone bills are not reimbursable."
+            ),
+            metadata={"source": "equipment_policy.md", "category": "equipment"},
+        ),
+        Document(
+            page_content=(
+                "Mekong Digital — Professional Training Policy\n\n"
+                "After completing 90 calendar days of employment, employees may "
+                "request up to $300 per calendar year for job-related courses. "
+                "The department manager must approve the course before enrollment.\n\n"
+                "The training budget is separate from the equipment budget. "
+                "Unused training funds expire at the end of the calendar year."
+            ),
+            metadata={"source": "training_policy.md", "category": "training"},
+        ),
+    ]
 
-        The attention mechanism was introduced in "Attention Is All You Need"
-        by Vaswani et al. (2017). It allows models to focus on relevant parts
-        of the input when generating output.
+    session_id = "document_rag"
 
-        Key concepts:
-        - Query, Key, Value (QKV) triplets
-        - Scaled dot-product attention
-        - Multi-head attention for parallel processing
+    existing_sources = set(assistant.list_sources())
+    new_docs = [
+        doc for doc in policy_docs
+        if doc.metadata["source"] not in existing_sources
+    ]
 
-        The transformer architecture has become the foundation for modern NLP
-        models including BERT, GPT, and T5.
-        """,
-        source="attention_mechanisms.pdf",
-    )
+    if new_docs:
+        assistant.add_documents(new_docs)
 
-    assistant.add_text(
-        """
-        Retrieval-Augmented Generation (RAG)
+    while True:
+        try:
+            question = input("\nYou: ").strip()
+        except (KeyboardInterrupt, EOFError):
+            print("\nGoodbye!")
+            break
 
-        RAG combines retrieval systems with generative models. First introduced
-        by Lewis et al. (2020), RAG addresses the limitation of LLMs being
-        limited to their training data.
+        if question.lower() in {"exit", "quit"}:
+            print("Goodbye!")
+            break
 
-        Components of a RAG system:
-        1. Document store with vector embeddings
-        2. Retriever to find relevant documents
-        3. Generator (LLM) to produce responses
+        if not question:
+            continue
 
-        Benefits include reduced hallucination, up-to-date information,
-        and source attribution.
-        """,
-        source="rag_survey.pdf",
-    )
+        result = assistant.ask_structured(
+            question=question,
+            session_id=session_id,
+            use_advanced=False,
+        )
 
-    assistant.add_text(
-        """
-        LangChain and LangGraph Framework Overview
+        print(f"\nAI: {result.answer}")
+        print(f"Confidence: {result.confidence}")
 
-        LangChain is an open-source framework for building LLM applications.
-        Key features include modular components, integration with 50+ LLM
-        providers, and built-in RAG utilities.
+        if result.sources:
+            print(f"Sources: {', '.join(result.sources)}")
 
-        LangGraph extends LangChain for stateful applications with
-        graph-based state management, support for cycles and loops,
-        and human-in-the-loop workflows.
-        """,
-        source="langchain_docs.md",
-    )
-    print(f"\nTotal chunks indexed: {assistant.get_document_count()}")
-    print(f"Sources: {assistant.list_sources()}")
-
-    retriever = assistant._build_retriever()
-    docs = retriever.invoke("What is RAG?")
-
-    print(assistant._format_docs_for_context(docs))
-
-    # Cleanup
-    shutil.rmtree("./research_db", ignore_errors=True)
+        if result.follow_up_questions:
+            print("\nSuggested follow-up questions:")
+            for suggestion in result.follow_up_questions:
+                print(f"  - {suggestion}")
