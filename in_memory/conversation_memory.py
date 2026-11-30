@@ -395,6 +395,7 @@ def exercise_persistent_memory():
                 "follow-up questions. When the user explicitly corrects one of your "
                 "earlier answers, use their latest correction. If the history is "
                 "unclear, ask for clarification."
+                "if you don't know, just say 'I don't know'"
             )),
             MessagesPlaceholder(variable_name="history"),
             ("human", "{input}"),
@@ -416,18 +417,6 @@ def exercise_persistent_memory():
 
     print("\nPersistent memory chatbot:")
     print("(Messages saved to SQLite database)\n")
-
-    # Test conversation
-    test_messages = [
-        "Remember that I prefer dark mode themes",
-        "What theme do I prefer?",
-    ]
-    for message in test_messages:
-        print("=" * 60)
-        print(f"User: {message}")
-        response = chain_with_history.invoke({"input": message}, config=config)
-        print(f"AI: {response}\n")
-        print("=" * 60)
 
     print("\nChatbot is ready. Type 'exit' to quit.")
 
