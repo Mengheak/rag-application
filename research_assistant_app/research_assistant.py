@@ -98,5 +98,14 @@ class AIResearchAssistant:
             search_type="similarity",
             search_kwargs={"k": 4}, # Retrieve only 4 relevant documents
             )
+    def _format_docs_for_context(self, docs) -> str:
+        """Format retrieved documents into a string for the prompt"""
 
+        if not docs:
+            return "No relevant documents found"
 
+        formatted_docs = []
+        for i, doc in enumerate(docs,1):
+            source = doc.metadata.get("source", "unknown")
+            formatted_docs.append(f"[{i}: {source}]\n{doc.page_content}")
+        return "\n\n".join(formatted_docs)
