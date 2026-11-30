@@ -1,10 +1,11 @@
-from typing import Dict
+from datetime import datetime
+from typing import Dict, List, Optional
 
 from langchain_chroma import Chroma
 from langchain_core.chat_history import InMemoryChatMessageHistory
+from langchain_core.documents import Document
 from langchain_ollama import OllamaEmbeddings, ChatOllama
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-
 
 
 class AIResearchAssistant:
@@ -40,4 +41,23 @@ class AIResearchAssistant:
         print(f"  Vector store: {persist_dir}")
         print(f"  Documents indexed: {self.vectorstore._collection.count()}")
 
+    def add_documents(self, documents: List[Document], source_name: Optional[str] = None) -> int:
+        """Add documents to the database."""
 
+        # Tag with source name
+        if source_name:
+            for doc in documents:
+                doc.metadata["source"]= source_name
+
+        # Split into chunks
+        chunks = self.splitter.split_documents(documents)
+
+        # Timestamp each chunk
+        for chunk in chunks:
+            chunk.metadata["indexed_at"]= datetime.now().isoformat()
+
+        # Store them
+
+        self.vectorstore.add_documents(chunks)
+        print(f"Added {len(chunks)} chunks from {len(documents)} documents")
+        return len(chunks)
