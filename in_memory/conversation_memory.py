@@ -372,9 +372,107 @@ def demo_summary_memory():
     print("\nKey insight: ALL facts preserved (name, city, job, cats, course)")
     print("But token cost stays bounded -- old messages are compressed, not deleted!")
 
+def exercise_persistent_memory():
+    print("=" * 60)
+    print("EXERCISE: Persistent Memory Chatbot")
+    print("=" * 60)
+
+
+    from langchain_community.chat_message_histories import SQLChatMessageHistory
+    import os
+
+    db_path = "./chat_history.db"
+
+    def get_session_history(session_id: str):
+        return SQLChatMessageHistory(
+            session_id=session_id, connection=f"sqlite:///{db_path}"
+        )
+
+    prompt = ChatPromptTemplate.from_messages(
+        [
+            ("system", (
+                "You are a helpful assistant. Use the conversation history to answer "
+                "follow-up questions. When the user explicitly corrects one of your "
+                "earlier answers, use their latest correction. If the history is "
+                "unclear, ask for clarification."
+            )),
+            MessagesPlaceholder(variable_name="history"),
+            ("human", "{input}"),
+        ]
+    )
+
+    chain = prompt | llm | StrOutputParser()
+
+    chain_with_history = RunnableWithMessageHistory(
+        chain,
+        get_session_history,
+        input_messages_key="input",
+        history_messages_key="history",
+    )
+
+    config: RunnableConfig = {
+        "configurable": {"session_id": "persistent_user"}
+    }
+
+    print("\nPersistent memory chatbot:")
+    print("(Messages saved to SQLite database)\n")
+
+    # Test conversation
+    test_messages = [
+        "Remember that I prefer dark mode themes",
+        "What theme do I prefer?",
+    ]
+    for message in test_messages:
+        print("=" * 60)
+        print(f"User: {message}")
+        response = chain_with_history.invoke({"input": message}, config=config)
+        print(f"AI: {response}\n")
+        print("=" * 60)
+
+    print("\nChatbot is ready. Type 'exit' to quit.")
+
+    while True:
+        try:
+            question = input("\nYou: ").strip()
+
+            if question.lower() == "/history":
+                session_id = config["configurable"]["session_id"]
+                messages = get_session_history(session_id).messages
+
+                if not messages:
+                    print("No messages yet.")
+
+                for msg in messages:
+                    role = {"human": "You", "ai": "AI"}.get(msg.type, msg.type)
+                    print(f"{role}: {msg.content}")
+
+                continue
+
+        except (EOFError, KeyboardInterrupt):
+            print("\nGoodbye!")
+            break
+
+        if question.lower() in {"exit", "quit"}:
+            print("Goodbye!")
+            break
+
+        if not question:
+            continue
+
+        response = chain_with_history.invoke(
+            {"input": question},
+            config=config,
+        )
+        print(f"AI: {response}")
+
+    # Clean the db for demo
+    # if os.path.exists(db_path):
+    #     os.remove(db_path)
+
 if __name__ == "__main__":
     # demo_basic_memory()
     # demo_multi_sessions()
     # demo_message_trimming()
     # demo_windowed_memory()
-    demo_summary_memory()
+    # demo_summary_memory()
+    exercise_persistent_memory()
