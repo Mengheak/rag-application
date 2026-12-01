@@ -28,6 +28,16 @@ def demo_simple_graph():
     # (Execute the graph)/compile
     app = graph.compile()
 
+    #visualize the graph
+    print("\n Mermaid graph")
+    print(app.get_graph().draw_mermaid())
+
+    # Save as png
+    png_bytes = app.get_graph().draw_mermaid_png()
+    with open("graph.png", "wb") as f:
+        f.write(png_bytes)
+    print("\n Graph saved as graph.png")
+
     # Run app
     result = app.invoke({"input": "hello", "output": "", "step": 0})
 
