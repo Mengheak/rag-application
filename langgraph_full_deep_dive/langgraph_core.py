@@ -1,7 +1,9 @@
 # Basic state
+import operator
+
 from langgraph.constants import START, END
 from langgraph.graph import StateGraph
-from typing_extensions import TypedDict
+from typing_extensions import TypedDict, Annotated
 
 
 class SimpleState(TypedDict):
@@ -28,7 +30,7 @@ def demo_simple_graph():
     # (Execute the graph)/compile
     app = graph.compile()
 
-    #visualize the graph
+    # visualize the graph
     print("\n Mermaid graph")
     print(app.get_graph().draw_mermaid())
 
@@ -46,5 +48,36 @@ def demo_simple_graph():
         f" Input: {result['input']}, Output: {result['output']}, Step: {result['step']}"
     )
 
+
+# State with reducers
+
+class AccumulatingState(TypedDict):
+    messages: Annotated[list[str], operator.add]
+    count: Annotated[int, operator.add]
+
+
+def demo_accumulating_state_graph():
+    def step_one(state: AccumulatingState) -> dict:
+        return {"messages": ["Step 1 executed"], "count": 1}
+
+    def step_two(state: AccumulatingState) -> dict:
+        return {"messages": ["Step 2 executed"], "count": 1}
+
+    graph = StateGraph(AccumulatingState)
+    graph.add_node("step_one", step_one)
+    graph.add_node("step_two", step_two)
+
+    graph.add_edge(START, "step_one")
+    graph.add_edge("step_one", "step_two")
+    # graph.add_edge("step_two", "step_one")
+    graph.add_edge("step_two", END)
+
+    app = graph.compile()
+
+    result = app.invoke({"messages": ["Initial message"], "count": 0})
+    print("\nAccumulating state:")
+    print(f"Messages: {result['messages']}")
+    print(f"Count: {result['count']}")
 if __name__ == "__main__":
-    demo_simple_graph()
+    # demo_simple_graph()
+    demo_accumulating_state_graph()
