@@ -174,8 +174,41 @@ def demo_multi_node_graph():
     print(f"  Analyzed: {result['analyzed'][:100]}...")
     print(f"  Enhanced: {result['enhanced'][:100]}...")
     print(f"  Final: {result['final']}")
+
+# First LangGraph exercise
+
+class QAState(TypedDict):
+    topic: str
+    questions: str
+    answer: str
+
+def exercise_first_langgraph():
+    llm = ChatOllama(model="qwen2.5:3b", temperature=0)
+    def generate_questions(state: QAState) -> dict:
+        response = llm.invoke([HumanMessage(content=f"Generate 3 questions about: {state['topic']} is the format of numbered list")])
+        return {"questions": response.content}
+    def answer_question(state: QAState) -> dict:
+        response = llm.invoke([HumanMessage(content=f"Answer the first question from this list: \n{state['questions']}")])
+        return {"answer": response.content}
+
+    graph = StateGraph(QAState)
+    graph.add_node("generate_questions", generate_questions)
+    graph.add_node("answer_question", answer_question)
+
+    graph.add_edge(START, "generate_questions")
+    graph.add_edge("generate_questions", "answer_question")
+    graph.add_edge("answer_question", END)
+
+    app = graph.compile()
+    result = app.invoke({"topic": "The journey to be a great AI engineer"})
+
+    print("\nExercise Result:")
+    print(f"  Topic: {result['topic']}")
+    print(f"  Questions: {result['questions']}")
+    print(f"  Answer: {result['answer']}")
 if __name__ == "__main__":
     # demo_simple_graph()
     # demo_accumulating_state_graph()
     # demo_message_state()
-    demo_multi_node_graph()
+    # demo_multi_node_graph()
+    exercise_first_langgraph()
