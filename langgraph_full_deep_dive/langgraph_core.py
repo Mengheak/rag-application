@@ -81,11 +81,15 @@ def demo_accumulating_state_graph():
     print(f"Messages: {result['messages']}")
     print(f"Count: {result['count']}")
 
+
 # Message state (Common pattern)
 
 from langgraph.graph import add_messages
+
+
 class MessageState(TypedDict):
     messages: Annotated[list[BaseMessage], add_messages]
+
 
 def demo_message_state():
     llm = ChatOllama(model="qwen2.5:3b", temperature=0)
@@ -107,8 +111,71 @@ def demo_message_state():
     for message in result["messages"]:
         role = "Human" if isinstance(message, HumanMessage) else "AI"
         print(f"{role}: {message.content}")
+
+
+# Multi-node graph
+class MultiStepState(TypedDict):
+    input: str
+    analyzed: str
+    enhanced: str
+    final: str
+
+
+def demo_multi_node_graph():
+    llm = ChatOllama(model="qwen2.5:3b", temperature=0)
+
+    def analyze_node(state: MultiStepState) -> dict:
+        response = llm.invoke(
+            [
+                HumanMessage(
+                    content=f"Analyze the following input and summarize it in one sentence: {state['input']}"
+                )
+            ]
+        )
+        return {"analyzed": response.content}
+
+    def enhance(state: MultiStepState) -> dict:
+        response = llm.invoke(
+            [
+                HumanMessage(
+                    content=f"Take the following analysis and enhance it with more details: {state['analyzed']}"
+                )
+            ]
+        )
+
+        return {"enhanced": response.content}
+
+    def finalize(state: MultiStepState) -> dict:
+        response = llm.invoke(
+            [
+                HumanMessage(
+                    content=f"Take the following enhanced analysis and finalize it into a concise summary: {state['enhanced']}"
+                )
+            ]
+        )
+        return {"final": response.content}
+
+    graph = StateGraph(MultiStepState)
+    graph.add_node("analyze_node", analyze_node)
+    graph.add_node("enhance_node", enhance)
+    graph.add_node("finalize_node", finalize)
+
+    graph.add_edge(START, "analyze_node")
+    graph.add_edge("analyze_node", "enhance_node")
+    graph.add_edge("enhance_node", "finalize_node")
+    graph.add_edge("finalize_node", END)
+
+    app = graph.compile()
+
+    result = app.invoke({"input": "LangGraph"})
+
+    print("\nMulti-Node Graph Result:")
+    print(f"  Input: {result['input']}")
+    print(f"  Analyzed: {result['analyzed'][:100]}...")
+    print(f"  Enhanced: {result['enhanced'][:100]}...")
+    print(f"  Final: {result['final']}")
 if __name__ == "__main__":
     # demo_simple_graph()
     # demo_accumulating_state_graph()
-
-    demo_message_state()
+    # demo_message_state()
+    demo_multi_node_graph()
