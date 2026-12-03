@@ -75,5 +75,84 @@ def demo_basic_routing():
         print(f"Response: {result['response']}")
         print("-" * 40)
 
+# Conditional looping
+
+class QualityState(TypedDict):
+    content: str
+    quality_score: float
+    feedback: str
+    final_content: str
+    iteration: int
+
+def demo_conditional_loop():
+    def evaluate_quality(state: QualityState) -> dict:
+        response = llm.invoke(
+            f"Rate this content from 1-10, reply with just the number. \n\n"
+            f"Content: {state['content']}"
+        )
+
+        try:
+            score = float(response.content.strip())
+        except:
+            score = 5
+        return {"quality_score": score}
+    def improve_content(state: QualityState) -> dict:
+        response = llm.invoke(
+            f"Improve this content to be more engaging and clear: \n\n {state['content']}"
+        )
+        return {
+            "content": response.content,
+            "iteration": state["iteration"] + 1,
+        }
+
+    def finalize_quality(state: QualityState) -> dict:
+        return {
+            "final_content": state["content"],
+            "feedback": f"Approved after {state['iteration']} iterations with score {state['quality_score']}",
+        }
+
+    def should_continue(state: QualityState) -> Literal["improve", "finalize"]:
+        if state["quality_score"] >= 7:
+            return "finalize"
+        elif state["iteration"] >= 3:
+            return "finalize"
+        else:
+            return "improve"
+
+    graph = StateGraph(QualityState)
+
+    graph.add_node("evaluate", evaluate_quality)
+    graph.add_node("improve", improve_content)
+    graph.add_node("finalize", finalize_quality)
+
+    graph.add_edge(START, "evaluate")
+    graph.add_conditional_edges(
+        "evaluate",
+        should_continue,
+        {
+            "improve": "improve",
+            "finalize": "finalize",
+        }
+    )
+    graph.add_edge("improve", "evaluate")
+    graph.add_edge("finalize", END)
+    app = graph.compile()
+
+    print(f"\n Conditional loop: \n")
+    result = app.invoke(
+        {
+            "content": "Real madrid is better than Barcelona",
+            "quality_score": 0,
+            "iteration": 0,
+            "feedback": "",
+            "final_content": "",
+        }
+    )
+
+    print(f"Original: Real madrid is better than Barcelona")
+    print(f"Final: {result['final_content'][:200]}...")
+    print(f"Feedback: {result['feedback']}")
+
 if __name__ == "__main__":
-    demo_basic_routing()
+    # demo_basic_routing()
+    demo_conditional_loop()
